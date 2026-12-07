@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Core utility functions shared across the DGRec package. Includes sequence alignment, genotype string parsing and validation, protein-level mutation analysis, file I/O helpers, and codon/amino acid constants. The is_dgrec() function tests for the adenine bias signature characteristic of DGR mutagenesis (≥70% A mutations, ≥2 mutations).">
+
+<title>utils – dgrec-tools</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-f803fa4e565d46961d2a1845e6c2e3f5.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../styles.css">
+<meta property="og:title" content="utils – dgrec-tools">
+<meta property="og:description" content="Core utility functions shared across the DGRec package. Includes sequence alignment, genotype string parsing and validation, protein-level mutation analysis, file I/O helpers, and codon/amino acid constants. The is_dgrec() function tests for the adenine bias signature characteristic of DGR mutagenesis (≥70% A mutations, ≥2 mutations).">
+<meta property="og:site_name" content="dgrec-tools">
+<meta name="twitter:title" content="utils – dgrec-tools">
+<meta name="twitter:description" content="Core utility functions shared across the DGRec package. Includes sequence alignment, genotype string parsing and validation, protein-level mutation analysis, file I/O helpers, and codon/amino acid constants. The is_dgrec() function tests for the adenine bias signature characteristic of DGR mutagenesis (≥70% A mutations, ≥2 mutations).">
+<meta name="twitter:card" content="summary">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">dgrec-tools</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/dbikard/dgrec"> <i class="bi bi-github" role="img" aria-label="Source code on GitHub">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../API/genotypes.html">API</a></li><li class="breadcrumb-item"><a href="../API/utils.html">utils</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">dgrec</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../how_to.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How to use</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">API</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/genotypes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">genotypes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/genotypes_paired.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">genotypes_paired</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/plotting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">plotting</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/analysis.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">analysis</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/encoding.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">encoding</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/predictions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">predictions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/utils.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">utils</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/cli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">cli</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/lstm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">lstm</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../API/library_size.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">library_size</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">DGRec data analysis</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../DGRec data analysis/library_size_estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Library size estimation</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#alignment-and-mutation-detection" id="toc-alignment-and-mutation-detection" class="nav-link active" data-scroll-target="#alignment-and-mutation-detection">Alignment and mutation detection</a></li>
+  <li><a href="#genotype-string-manipulation" id="toc-genotype-string-manipulation" class="nav-link" data-scroll-target="#genotype-string-manipulation">Genotype string manipulation</a></li>
+  <li><a href="#sequence-reconstruction" id="toc-sequence-reconstruction" class="nav-link" data-scroll-target="#sequence-reconstruction">Sequence reconstruction</a></li>
+  <li><a href="#protein-level-analysis" id="toc-protein-level-analysis" class="nav-link" data-scroll-target="#protein-level-analysis">Protein-level analysis</a></li>
+  <li><a href="#file-io" id="toc-file-io" class="nav-link" data-scroll-target="#file-io">File I/O</a></li>
+  <li><a href="#genotype-filtering" id="toc-genotype-filtering" class="nav-link" data-scroll-target="#genotype-filtering">Genotype filtering</a></li>
+  <li><a href="#codon-and-amino-acid-constants" id="toc-codon-and-amino-acid-constants" class="nav-link" data-scroll-target="#codon-and-amino-acid-constants">Codon and amino acid constants</a></li>
+  <li><a href="#codon-conversion" id="toc-codon-conversion" class="nav-link" data-scroll-target="#codon-conversion">Codon conversion</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/dbikard/dgrec/blob/master/API/07_utils.ipynb" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/dbikard/dgrec/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../API/genotypes.html">API</a></li><li class="breadcrumb-item"><a href="../API/utils.html">utils</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">utils</h1>
+</div>
+
+<div>
+  <div class="description">
+    Core utility functions shared across the DGRec package. Includes sequence alignment, genotype string parsing and validation, protein-level mutation analysis, file I/O helpers, and codon/amino acid constants. The <code>is_dgrec()</code> function tests for the adenine bias signature characteristic of DGR mutagenesis (≥70% A mutations, ≥2 mutations).
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<!-- WARNING: THIS FILE WAS AUTOGENERATED! DO NOT EDIT! -->
+<section id="alignment-and-mutation-detection" class="level2">
+<h2 class="anchored" data-anchor-id="alignment-and-mutation-detection">Alignment and mutation detection</h2>
+<p>Functions to align sequences and extract mutations.</p>
+<div id="a84ba9e1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.771077+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.773737+00:00&quot;,&quot;total&quot;:0.002660778000006303}}" data-execution_count="3">
+<hr>
+<section id="align2mut" class="level3">
+<h3 class="anchored" data-anchor-id="align2mut">align2mut</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> align2mut(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    align</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a pairwise alignment (a <code>Bio.Align.Alignment</code>) into a list of mutations. Positions are those of the alignment.</em></p>
+</section>
+</div>
+<div id="ddd37058" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>seqA <span class="op">=</span> <span class="st">"ATCCCGGCAGC"</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>seqB <span class="op">=</span> <span class="st">"ATCCACGGTCAGC"</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>aligner <span class="op">=</span> PairwiseAligner(mode<span class="op">=</span><span class="st">"global"</span>, match_score<span class="op">=</span><span class="dv">2</span>, mismatch_score<span class="op">=-</span><span class="dv">1</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>                          open_gap_score<span class="op">=-</span><span class="dv">6</span>, extend_gap_score<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>align <span class="op">=</span> aligner.align(seqA, seqB)[<span class="dv">0</span>]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>align2mut(align)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[('-', 4, 'A'), ('-', 8, 'T')]</code></pre>
+</div>
+</div>
+<div id="8562ff33" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.774316+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.776895+00:00&quot;,&quot;total&quot;:0.0025808199999914905}}" data-execution_count="5">
+<hr>
+<section id="mut_rix" class="level3">
+<h3 class="anchored" data-anchor-id="mut_rix">mut_rix</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mut_rix(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    mutations</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Reindexes the positions of the mutations to go from their position in the sequence alignment to their position in the original sequence.</em></p>
+</section>
+</div>
+<div id="3b5f6bc1" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>seqA <span class="op">=</span> <span class="st">"ATCCCGGCAGC"</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>seqB <span class="op">=</span> <span class="st">"ATCCACGGTCAGC"</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>align <span class="op">=</span> aligner.align(seqA, seqB)[<span class="dv">0</span>]</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(align)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>mutations<span class="op">=</span>align2mut(align) </span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Output of align2mut:"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(mutations)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Output of mut_rix:"</span>)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(mut_rix(mutations))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>target            0 ATCC-CGG-CAGC 11
+                  0 ||||-|||-|||| 13
+query             0 ATCCACGGTCAGC 13
+
+Output of align2mut:
+[('-', 4, 'A'), ('-', 8, 'T')]
+Output of mut_rix:
+[('-', 4, 'A'), ('-', 7, 'T')]</code></pre>
+</div>
+</div>
+<div id="842f2f80" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.778061+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.781265+00:00&quot;,&quot;total&quot;:0.003205970999999863}}" data-execution_count="7">
+<hr>
+<section id="get_mutations" class="level3">
+<h3 class="anchored" data-anchor-id="get_mutations">get_mutations</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_mutations(</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    seqA, seqB, match:<span class="bu">int</span><span class="op">=</span><span class="dv">2</span>, mismatch:<span class="bu">int</span><span class="op">=-</span><span class="dv">1</span>, gap_open:<span class="bu">int</span><span class="op">=-</span><span class="dv">6</span>, gap_extend:<span class="bu">int</span><span class="op">=-</span><span class="dv">1</span>,</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    ungapped_max:<span class="bu">int</span><span class="op">=</span><span class="dv">8</span>, <span class="co"># skip the alignment when the sequences are the same length and differ at fewer than this many positions. 0 disables the shortcut.</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Aligns two sequences and returns a list of mutations. Each mutation is a tuple of (reference_base, position, query_base).</em></p>
+<p>Alignment is global, with Biopython’s <code>PairwiseAligner</code>. When several alignments score equally - typically an indel inside a homopolymer or short repeat, which can be placed at any of several equivalent positions - the first one it returns is used.</p>
+<p>A read that runs past the end of the reference, or stops short of it, is reported as an indel at the very end, where <code>ignore_pos</code> can mask it - not as an indel inside a terminal homopolymer. Overhanging read bases are not penalised.</p>
+<p>Amplicon reads mostly carry substitutions only, and for those a direct comparison gives the same answer as the alignment at a fraction of the cost. An indel shifts everything downstream and so shows up as a burst of mismatches, well above <code>ungapped_max</code>, sending the read to the aligner. The threshold is low on purpose: with sane gap penalties an alignment can only beat a direct comparison when a gap repairs several mismatches at once, so a read below it has nothing to gain.</p>
+<p>The default gap penalties (open -6, extend -1) make a gap cost more than a mismatch, so the aligner does not trade a run of clustered mismatches - for instance a VR replaced by a TR-derived copy - for a spurious frameshift. Genuine indels are still recovered.</p>
+</section>
+</div>
+<div id="c77e5eaa" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># substitutions only: answered without alignment</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>get_mutations(<span class="st">"ACGTACGT"</span>, <span class="st">"ACCTACGA"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[('G', 2, 'C'), ('T', 7, 'A')]</code></pre>
+</div>
+</div>
+<div id="b6d0a475" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.782074+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.784863+00:00&quot;,&quot;total&quot;:0.0027909599999986767}}" data-execution_count="9">
+<hr>
+<section id="mask_low_quality" class="level3">
+<h3 class="anchored" data-anchor-id="mask_low_quality">mask_low_quality</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mask_low_quality(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    read, <span class="co"># a Bio.SeqRecord carrying phred_quality annotations</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    base_quality_threshold:<span class="bu">int</span>, <span class="co"># bases scoring below this are replaced by N</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Replaces low quality bases by N so that they cannot be called as mutations. Returns a new record, leaving the input untouched; the same object is returned when no base needs masking.</em></p>
+</section>
+</div>
+<div id="3ed10808" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>read <span class="op">=</span> SeqIO.read(io.StringIO(<span class="st">"@r</span><span class="ch">\n</span><span class="st">ACGTACGT</span><span class="ch">\n</span><span class="st">+</span><span class="ch">\n</span><span class="st">IIII!!II</span><span class="ch">\n</span><span class="st">"</span>), <span class="st">"fastq"</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="bu">str</span>(mask_low_quality(read, <span class="dv">20</span>).seq)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'ACGTNNGT'</code></pre>
+</div>
+</div>
+<div id="20d3749f" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>seqA <span class="op">=</span> <span class="st">"ATCCGGCAGCAGGTCGTGAGC"</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>seqB <span class="op">=</span> <span class="st">"ATCCACGGTCAGCACGTCGTGGC"</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(aligner.align(seqA, seqB)[<span class="dv">0</span>])</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>get_mutations(seqA,seqB)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>target            0 ATCC---GGCAGCAGGTCGTGAGC 21
+                  0 ||||---|.|||||.||||||-|| 24
+query             0 ATCCACGGTCAGCACGTCGTG-GC 23
+</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>[('-', 4, 'A'),
+ ('-', 4, 'C'),
+ ('-', 4, 'G'),
+ ('G', 5, 'T'),
+ ('G', 11, 'C'),
+ ('A', 18, '-')]</code></pre>
+</div>
+</div>
+<div id="04b2807b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.785816+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.788440+00:00&quot;,&quot;total&quot;:0.00262586700000611}}" data-execution_count="12">
+<hr>
+<section id="get_mutations_noalign" class="level3">
+<h3 class="anchored" data-anchor-id="get_mutations_noalign">get_mutations_noalign</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_mutations_noalign(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    seqA, seqB</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Compares two equal-length sequences and returns a list of mutations without alignment. Each mutation is a tuple of (reference_base, position_str, query_base).</em></p>
+</section>
+</div>
+<div id="906fd8cc" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>get_mutations_noalign(<span class="st">"AGCTATGG"</span>,<span class="st">"AGCTCTGG"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[('A', '4', 'C')]</code></pre>
+</div>
+</div>
+</section>
+<section id="genotype-string-manipulation" class="level2">
+<h2 class="anchored" data-anchor-id="genotype-string-manipulation">Genotype string manipulation</h2>
+<p>Convert between mutation lists and genotype string format (e.g., <code>A50T,G75C</code>).</p>
+<div id="aecfccce" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.788966+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.791428+00:00&quot;,&quot;total&quot;:0.0024636680000043043}}" data-execution_count="14">
+<hr>
+<section id="mut_to_str" class="level3">
+<h3 class="anchored" data-anchor-id="mut_to_str">mut_to_str</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mut_to_str(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    mutations:<span class="bu">list</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts list of mutations to a comma separated string</em></p>
+</section>
+</div>
+<div id="3788d231" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>mut_to_str([(<span class="st">'-'</span>, <span class="dv">3</span>, <span class="st">'C'</span>), (<span class="st">'-'</span>, <span class="dv">3</span>, <span class="st">'A'</span>), (<span class="st">'-'</span>, <span class="dv">6</span>, <span class="st">'T'</span>), (<span class="st">'G'</span>, <span class="dv">11</span>, <span class="st">'C'</span>), (<span class="st">'A'</span>, <span class="dv">18</span>, <span class="st">'-'</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'-3C,-3A,-6T,G11C,A18-'</code></pre>
+</div>
+</div>
+<div id="a47216bf" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.792084+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.794729+00:00&quot;,&quot;total&quot;:0.0026467869999891036}}" data-execution_count="16">
+<hr>
+<section id="str_to_mut" class="level3">
+<h3 class="anchored" data-anchor-id="str_to_mut">str_to_mut</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> str_to_mut(</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    gen:<span class="bu">str</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts genotype string to a list of mutations</em></p>
+</section>
+</div>
+<div id="fa78f972" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span>(str_to_mut(<span class="st">''</span>)<span class="op">==</span>[])</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>str_to_mut(<span class="st">'-4A,-7T,G12C'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[['-', 4, 'A'], ['-', 7, 'T'], ['G', 12, 'C']]</code></pre>
+</div>
+</div>
+<div id="dc77875b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.795407+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.798156+00:00&quot;,&quot;total&quot;:0.002750480000003108}}" data-execution_count="18">
+<hr>
+<section id="is_dgrec" class="level3">
+<h3 class="anchored" data-anchor-id="is_dgrec">is_dgrec</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> is_dgrec(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    genotype:<span class="bu">str</span>, min_length:<span class="bu">int</span><span class="op">=</span><span class="dv">2</span>, min_A_proportion:<span class="bu">float</span><span class="op">=</span><span class="fl">0.7</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">bool</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Checks if a genotype string is a valid dgrec genotype.</em></p>
+<p>Tests the adenine bias on the <strong>reference</strong> base, which assumes the VR matches the TR at the start - true for an engineered DGRec target, where the VR is designed against the TR. At a natural DGR locus the VR is already a retrohoming product with its adenines spent, so the positions reporting a new conversion have a non-A reference base and this test cannot see them. Use <a href="https://dbikard.github.io/dgrec/API/analysis.html#classify_genotype"><code>dgrec.analysis.classify_genotype</code></a> there, which keys on the TR base.</p>
+</section>
+</div>
+<div id="kxo6a73iu7f" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> is_dgrec(<span class="st">'-3C,-3A,-6T,G11C,A18-'</span>) <span class="op">==</span> <span class="va">False</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> is_dgrec(<span class="st">'A56T,A68G'</span>) <span class="op">==</span> <span class="va">True</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> is_dgrec(<span class="st">'A56T,A68G,C89G'</span>, min_A_proportion<span class="op">=</span><span class="fl">0.6</span>) <span class="op">==</span> <span class="va">True</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> is_dgrec(<span class="st">'A56T,A68G,C89G'</span>, min_A_proportion<span class="op">=</span><span class="fl">0.7</span>) <span class="op">==</span> <span class="va">False</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> is_dgrec(<span class="st">'A56T,A68G,C89G,A198C'</span>, min_A_proportion<span class="op">=</span><span class="fl">0.7</span>) <span class="op">==</span> <span class="va">True</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="sequence-reconstruction" class="level2">
+<h2 class="anchored" data-anchor-id="sequence-reconstruction">Sequence reconstruction</h2>
+<p>Reconstruct full sequences from reference and genotype strings.</p>
+<div id="b16eee56" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.798819+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.801493+00:00&quot;,&quot;total&quot;:0.002675538999994842}}" data-execution_count="20">
+<hr>
+<section id="genstr_to_seq" class="level3">
+<h3 class="anchored" data-anchor-id="genstr_to_seq">genstr_to_seq</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> genstr_to_seq(</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    genstr, refseq</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Reconstructs a mutated sequence by applying mutations from a genotype string to a reference sequence. Handles substitutions, insertions, and deletions.</em></p>
+</section>
+</div>
+<div id="c5ca3bac" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>genstr<span class="op">=</span><span class="st">'-3C,-3A,-6T,G11C,A18-'</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>genstr_to_seq(genstr,seqA)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'ATCCACGGTCAGCACGTCGTGGC'</code></pre>
+</div>
+</div>
+<div id="a82476a4" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>s<span class="op">=</span><span class="st">"AGCGAGC"</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(s)<span class="op">%</span><span class="dv">3</span>)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>s[:<span class="op">-</span>(<span class="bu">len</span>(s)<span class="op">%</span><span class="dv">3</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>'AGCGAG'</code></pre>
+</div>
+</div>
+<div id="c5f2290e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.802203+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.804823+00:00&quot;,&quot;total&quot;:0.002621740000009254}}" data-execution_count="22">
+<hr>
+<section id="reverse_complement" class="level3">
+<h3 class="anchored" data-anchor-id="reverse_complement">reverse_complement</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reverse_complement(</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    dna</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Returns the reverse complement of a DNA sequence.</em></p>
+</section>
+</div>
+<div id="demo_reverse_complement" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>reverse_complement(<span class="st">'ATCGATCG'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'CGATCGAT'</code></pre>
+</div>
+</div>
+</section>
+<section id="protein-level-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="protein-level-analysis">Protein-level analysis</h2>
+<p>Translate DNA-level mutations to amino acid changes.</p>
+<div id="3fd30558" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.805806+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.808836+00:00&quot;,&quot;total&quot;:0.003032044000008227}}" data-execution_count="24">
+<hr>
+<section id="get_prot_mut" class="level3">
+<h3 class="anchored" data-anchor-id="get_prot_mut">get_prot_mut</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_prot_mut(</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    genstr, refseq, frame:<span class="bu">int</span><span class="op">=</span><span class="dv">0</span>, ori:<span class="bu">int</span><span class="op">=</span><span class="dv">1</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Translates DNA-level mutations into protein-level mutations. Applies the genotype to the reference, translates both in the given reading frame and orientation, and returns a genotype string of amino acid changes.</em></p>
+</section>
+</div>
+<div id="b20adb47" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>seqA <span class="op">=</span> <span class="st">"AGCGCTATGCTGCGCGCGTACTGCCGCTAGCTATGCTCAGGCCGATATATGCGAGCA"</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>seqB <span class="op">=</span> <span class="st">"AGCGCTATGCTGCGCGCGAAAACCCGCTAGCTATGCTCAGGTCGATATATGCGAGCA"</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>genstr<span class="op">=</span>mut_to_str(get_mutations(seqA,seqB))</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(genstr)</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>get_prot_mut(genstr,seqA,frame<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>T18A,C20A,T21A,G22C,C41T</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>'T6K,A7P,A13V'</code></pre>
+</div>
+</div>
+<div id="18df3d0f" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>genstr<span class="op">=</span><span class="st">'A61G,-63T,A79T'</span></span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>refseq<span class="op">=</span><span class="st">'CGCCTTGGTAGCCATCTTCAGTTCCAGTGTTTGCTTCAAATACTAAGTATTTGTGGCCTTTATCTTCTACGTAGTGAGGATCTCTCAGCGTATGGTTGTCGCCTGAGCTGTAGTTGCCTTCATCGATGAACTGCTGTAC'</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>ori<span class="op">=-</span><span class="dv">1</span></span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>frame<span class="op">=</span><span class="dv">0</span></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>get_prot_mut(genstr,refseq,frame<span class="op">=</span>frame,ori<span class="op">=</span>ori)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'D19E,D25E,K26Q,G27R,H28P,K29Q,Y30I,V32S,F33I,E34*,A35S,N36K,T37H,G38W,T39N,E40*,D41R,G42W,Y43L,Q44P,G45R'</code></pre>
+</div>
+</div>
+<div id="d6d155b6" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>genstr<span class="op">=</span><span class="st">'A61G,A79T'</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>refseq<span class="op">=</span><span class="st">'CGCCTTGGTAGCCATCTTCAGTTCCAGTGTTTGCTTCAAATACTAAGTATTTGTGGCCTTTATCTTCTACGTAGTGAGGATCTCTCAGCGTATGGTTGTCGCCTGAGCTGTAGTTGCCTTCATCGATGAACTGCTGTAC'</span></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>ori<span class="op">=-</span><span class="dv">1</span></span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>frame<span class="op">=</span><span class="dv">0</span></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>get_prot_mut(genstr,refseq,frame<span class="op">=</span>frame,ori<span class="op">=</span>ori)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'D19E'</code></pre>
+</div>
+</div>
+</section>
+<section id="file-io" class="level2">
+<h2 class="anchored" data-anchor-id="file-io">File I/O</h2>
+<p>Read and write genotype data and FASTQ files.</p>
+<div id="f2e87d0b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.809530+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.812056+00:00&quot;,&quot;total&quot;:0.0025277619999997114}}" data-execution_count="26">
+<hr>
+<section id="parse_genotypes" class="level3">
+<h3 class="anchored" data-anchor-id="parse_genotypes">parse_genotypes</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb44"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> parse_genotypes(</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>    genotypes_file</span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Reads a tab-separated genotypes file and returns a list of (genotype_string, count) tuples.</em></p>
+</section>
+</div>
+<div id="6b8e9572" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.812090+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.812293+00:00&quot;,&quot;total&quot;:0.00020466099999794096}}" data-execution_count="27">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dgrec.example_data <span class="im">import</span> get_example_data_dir</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="58314a8d" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>data_path<span class="op">=</span>get_example_data_dir()</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>gen_list<span class="op">=</span>parse_genotypes(os.path.join(data_path,<span class="st">"sacB_genotypes.csv"</span>))</span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> g,n <span class="kw">in</span> itertools.islice(gen_list,<span class="dv">30</span>,<span class="dv">40</span>):</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(n,<span class="st">"</span><span class="ch">\t</span><span class="st">"</span>,g)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>20   A72G,A79G
+19   A72G,A79T,A91G
+17   T67G,A91G
+17   A76G,A79T
+17   A68C,A72G
+17   A111G
+16   A68G,A91G
+16   A86G,A91T
+15   A72G,A91T
+15   A79G,A86G</code></pre>
+</div>
+</div>
+<div id="e72c320f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.813352+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.816188+00:00&quot;,&quot;total&quot;:0.0028371469999939336}}" data-execution_count="30">
+<hr>
+<section id="get_aa_mut_list" class="level3">
+<h3 class="anchored" data-anchor-id="get_aa_mut_list">get_aa_mut_list</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb48"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_aa_mut_list(</span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>    gen_list, refseq, frame:<span class="bu">int</span><span class="op">=</span><span class="dv">0</span>, ori:<span class="bu">int</span><span class="op">=</span><span class="dv">1</span></span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a DNA genotype list to an amino acid genotype list. Excludes genotypes with indels or Ns. Returns a sorted list of (aa_genotype_string, count) tuples.</em></p>
+</section>
+</div>
+<div id="0ebe86f9" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>read_ref_file<span class="op">=</span><span class="st">"sacB_ref.fasta"</span></span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>refseq<span class="op">=</span><span class="bu">next</span>(SeqIO.parse(os.path.join(data_path,read_ref_file),<span class="st">"fasta"</span>))</span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>refseq<span class="op">=</span><span class="bu">str</span>(refseq.seq)</span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>aa_mut_list<span class="op">=</span>get_aa_mut_list(gen_list,refseq,ori<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a>aa_mut_list[:<span class="dv">10</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[('', 43341),
+ ('Y22H', 351),
+ ('H15Q', 277),
+ ('D19E', 246),
+ ('L17P', 200),
+ ('V23A', 162),
+ ('S11P', 117),
+ ('D25E', 113),
+ ('D19E,Y22H', 75),
+ ('T16P', 61)]</code></pre>
+</div>
+</div>
+<div id="fbd50799" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.816775+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.819439+00:00&quot;,&quot;total&quot;:0.002666275999999357}}" data-execution_count="32">
+<hr>
+<section id="downsample_fastq_gz" class="level3">
+<h3 class="anchored" data-anchor-id="downsample_fastq_gz">downsample_fastq_gz</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb51"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> downsample_fastq_gz(</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>    input_file, output_file, num_reads:<span class="bu">int</span><span class="op">=</span><span class="dv">10000</span></span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Downsamples a compressed FASTQ file to the specified number of reads.</em></p>
+<p>Args: input_file (str): Path to the input FASTQ.gz file. output_file (str): Path to the output FASTQ.gz file. num_reads (int, optional): Number of reads to keep. Defaults to 10000.</p>
+</section>
+</div>
+<div id="cba3d8d2" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a>input_file<span class="op">=</span>os.path.join(data_path,<span class="st">"sacB_example.fastq.gz"</span>)</span>
+<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a>output_file<span class="op">=</span><span class="st">"sacB_example_downsampled.fastq.gz"</span></span>
+<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a>downsample_fastq_gz(input_file, output_file, num_reads<span class="op">=</span><span class="dv">100</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="e92f14b9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.819946+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.822517+00:00&quot;,&quot;total&quot;:0.002573198999996862}}" data-execution_count="34">
+<hr>
+<section id="get_basename_without_extension" class="level3">
+<h3 class="anchored" data-anchor-id="get_basename_without_extension">get_basename_without_extension</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb53"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_basename_without_extension(</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>    file_path</span>
+<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Extracts the basename of a file without the extension.</em></p>
+<p>Args: file_path (str): The path to the file.</p>
+<p>Returns: str: The basename of the file without the extension.</p>
+</section>
+</div>
+<div id="7a315431" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Example usage</span></span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>file_path <span class="op">=</span> <span class="st">"C:/Users/John/Documents/my_file.txt"</span></span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>basename_without_extension <span class="op">=</span> get_basename_without_extension(file_path)</span>
+<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(basename_without_extension)  <span class="co"># Output: my_file</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>my_file</code></pre>
+</div>
+</div>
+<div id="216cf6af" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.823034+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.825465+00:00&quot;,&quot;total&quot;:0.0024335030000059987}}" data-execution_count="36">
+<hr>
+<section id="pickle_save" class="level3">
+<h3 class="anchored" data-anchor-id="pickle_save">pickle_save</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb56"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pickle_save(</span>
+<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>    data_in, file_name_out</span>
+<span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Saves data to a file using pickle.</em></p>
+</section>
+</div>
+<div id="c1e65ce5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.825839+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.828246+00:00&quot;,&quot;total&quot;:0.002408967000008033}}" data-execution_count="38">
+<hr>
+<section id="pickle_load" class="level3">
+<h3 class="anchored" data-anchor-id="pickle_load">pickle_load</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb57"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pickle_load(</span>
+<span id="cb57-2"><a href="#cb57-2" aria-hidden="true" tabindex="-1"></a>    file_name_in</span>
+<span id="cb57-3"><a href="#cb57-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Loads data from a pickle file.</em></p>
+</section>
+</div>
+<div id="demo_pickle" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a>test_data <span class="op">=</span> {<span class="st">'key'</span>: [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>], <span class="st">'value'</span>: <span class="st">'test'</span>}</span>
+<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.NamedTemporaryFile(suffix<span class="op">=</span><span class="st">'.pkl'</span>, delete<span class="op">=</span><span class="va">False</span>) <span class="im">as</span> f:</span>
+<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a>    tmp_path <span class="op">=</span> f.name</span>
+<span id="cb58-4"><a href="#cb58-4" aria-hidden="true" tabindex="-1"></a>pickle_save(test_data, tmp_path)</span>
+<span id="cb58-5"><a href="#cb58-5" aria-hidden="true" tabindex="-1"></a>loaded <span class="op">=</span> pickle_load(tmp_path)</span>
+<span id="cb58-6"><a href="#cb58-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loaded)</span>
+<span id="cb58-7"><a href="#cb58-7" aria-hidden="true" tabindex="-1"></a>os.remove(tmp_path)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>{'key': [1, 2, 3], 'value': 'test'}</code></pre>
+</div>
+</div>
+<div id="bce6a5d6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.830024+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.833616+00:00&quot;,&quot;total&quot;:0.003595083999996973}}" data-execution_count="41">
+<hr>
+<section id="make_dgr_oligos" class="level3">
+<h3 class="anchored" data-anchor-id="make_dgr_oligos">make_dgr_oligos</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb60"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_dgr_oligos(</span>
+<span id="cb60-2"><a href="#cb60-2" aria-hidden="true" tabindex="-1"></a>    target:<span class="bu">str</span>, <span class="co"># TR DNA</span></span>
+<span id="cb60-3"><a href="#cb60-3" aria-hidden="true" tabindex="-1"></a>    split_number:<span class="bu">int</span>, <span class="co"># Number of desired splits</span></span>
+<span id="cb60-4"><a href="#cb60-4" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Split the TR target into the input number and then generates the oligos to order</em></p>
+</section>
+</div>
+<div id="8931a2bd" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>target<span class="op">=</span><span class="st">'CCTCAGATACAAGCCGGCATAAATAATAACATATTCTATGACCATGATAATAGTGTAGGTGCAAACGCCAACGCTAAAAACACTGGAACCATGAACGGTAATACTGCAGGGACGAATATAGCCAAAACTTCT'</span></span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>make_dgr_oligos(target,<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>['ATAACCTCAGATACAAGCCGGCATAAATAATAACA',
+ 'AATATGTTATTATTTATGCCGGCTTGTATCTGAGG',
+ 'TATTCTATGACCATGATAATAGTGTAGGTGCAA',
+ 'GCGTTTGCACCTACACTATTATCATGGTCATAG',
+ 'ACGCCAACGCTAAAAACACTGGAACCATGAACG',
+ 'TTACCGTTCATGGTTCCAGTGTTTTTAGCGTTG',
+ 'GTAATACTGCAGGGACGAATATAGCCAAAACTTCT',
+ 'CAGAAGAAGTTTTGGCTATATTCGTCCCTGCAGTA']</code></pre>
+</div>
+</div>
+</section>
+<section id="genotype-filtering" class="level2">
+<h2 class="anchored" data-anchor-id="genotype-filtering">Genotype filtering</h2>
+<p>Filter mutations by position.</p>
+<div id="6e229682" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.834613+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.837674+00:00&quot;,&quot;total&quot;:0.0030625200000002906}}" data-execution_count="43">
+<hr>
+<section id="reverse_comp_geno_list" class="level3">
+<h3 class="anchored" data-anchor-id="reverse_comp_geno_list">reverse_comp_geno_list</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb63"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reverse_comp_geno_list(</span>
+<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>    geno_list:<span class="bu">list</span>, <span class="co"># List of genotypes</span></span>
+<span id="cb63-3"><a href="#cb63-3" aria-hidden="true" tabindex="-1"></a>    ref_seq:<span class="bu">str</span>, <span class="co"># string of the template sequence</span></span>
+<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a genotype list to its reverse complement. Mirrors mutation positions and complements bases relative to the reference sequence length.</em></p>
+</section>
+</div>
+<div id="8c1664fe" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.838161+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.840711+00:00&quot;,&quot;total&quot;:0.002551436999993939}}" data-execution_count="45">
+<hr>
+<section id="remove_position" class="level3">
+<h3 class="anchored" data-anchor-id="remove_position">remove_position</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb64"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> remove_position(</span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>    geno, pos_list</span>
+<span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Removes mutations at the specified positions from a genotype string.</em></p>
+</section>
+</div>
+<div id="demo_remove_position" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a>remove_position(<span class="st">'A50T,G75C,T150A'</span>, [<span class="dv">75</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>'A50T,T150A'</code></pre>
+</div>
+</div>
+<div id="c2bb17f2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.841255+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.843869+00:00&quot;,&quot;total&quot;:0.0026160920000108945}}" data-execution_count="47">
+<hr>
+<section id="remove_position_list" class="level3">
+<h3 class="anchored" data-anchor-id="remove_position_list">remove_position_list</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb67"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> remove_position_list(</span>
+<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a>    geno_list, pos_list</span>
+<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Removes mutations at specified positions from all genotypes in a list.</em></p>
+</section>
+</div>
+<div id="9e049f4a" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a>ref_genome<span class="op">=</span><span class="st">'AACGTATACGGCGGAATATTTGCCGAATGCCGTGTGGACGTAAGCGTGAACGTCAGGATCACGTTTCCCCGACCCGCTGGCATGTCAACAATACGGGAGAACACCTGTACCGCCTCGTTCGCCGCGC'</span></span>
+<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a>geno_list_test<span class="op">=</span>[(<span class="st">'T19C'</span>, <span class="dv">176012</span>),</span>
+<span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T64A,T65A'</span>, <span class="dv">169</span>),</span>
+<span id="cb68-4"><a href="#cb68-4" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,G36T'</span>, <span class="dv">40</span>),</span>
+<span id="cb68-5"><a href="#cb68-5" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T58G,T63A,T64G'</span>, <span class="dv">4</span>),</span>
+<span id="cb68-6"><a href="#cb68-6" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,A42C'</span>, <span class="dv">14</span>),</span>
+<span id="cb68-7"><a href="#cb68-7" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T63G'</span>, <span class="dv">13</span>),</span>
+<span id="cb68-8"><a href="#cb68-8" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T52A,T64A,T65A'</span>, <span class="dv">19</span>),</span>
+<span id="cb68-9"><a href="#cb68-9" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,A41C,A57C,T58C'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-10"><a href="#cb68-10" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T52A'</span>, <span class="dv">94</span>),</span>
+<span id="cb68-11"><a href="#cb68-11" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T64A,T65G'</span>, <span class="dv">214</span>),</span>
+<span id="cb68-12"><a href="#cb68-12" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T63A,T64C,T65A'</span>, <span class="dv">2</span>),</span>
+<span id="cb68-13"><a href="#cb68-13" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,A49C,T64C,T91C'</span>, <span class="dv">2</span>),</span>
+<span id="cb68-14"><a href="#cb68-14" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T32C,T52C,T64A,T65G,T84C,T91A'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-15"><a href="#cb68-15" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T82C,T84A'</span>, <span class="dv">8</span>),</span>
+<span id="cb68-16"><a href="#cb68-16" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T64C'</span>, <span class="dv">308</span>),</span>
+<span id="cb68-17"><a href="#cb68-17" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T40C,G43A,T58A,A71C,T91C'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-18"><a href="#cb68-18" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T52A,T77C'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-19"><a href="#cb68-19" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T52C,T58A'</span>, <span class="dv">9</span>),</span>
+<span id="cb68-20"><a href="#cb68-20" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T20C,-52C,T58C,A71C,T77C'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-21"><a href="#cb68-21" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,G70T'</span>, <span class="dv">110</span>),</span>
+<span id="cb68-22"><a href="#cb68-22" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T32C,T65C,T82C'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-23"><a href="#cb68-23" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T32C,T46C'</span>, <span class="dv">4</span>),</span>
+<span id="cb68-24"><a href="#cb68-24" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T32C,A41C,A49C,T64A,T65G'</span>, <span class="dv">1</span>),</span>
+<span id="cb68-25"><a href="#cb68-25" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T64A'</span>, <span class="dv">115</span>),</span>
+<span id="cb68-26"><a href="#cb68-26" aria-hidden="true" tabindex="-1"></a> (<span class="st">'T19C,T58C'</span>, <span class="dv">68</span>)]</span>
+<span id="cb68-27"><a href="#cb68-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb68-28"><a href="#cb68-28" aria-hidden="true" tabindex="-1"></a>geno_list_test<span class="op">=</span>remove_position_list(geno_list_test,[<span class="dv">19</span>])</span>
+<span id="cb68-29"><a href="#cb68-29" aria-hidden="true" tabindex="-1"></a>reverse_comp_geno_list(geno_list_test,ref_genome)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>[('', 176012),
+ ('A61T,A62T', 169),
+ ('C90A', 40),
+ ('A62C,A63T,A68C', 4),
+ ('T84G', 14),
+ ('A63C', 13),
+ ('A61T,A62T,A74T', 19),
+ ('A68G,T69G,T85G', 1),
+ ('A74T', 94),
+ ('A61C,A62T', 214),
+ ('A61T,A62G,A63T', 2),
+ ('A35G,A62G,T77G', 2),
+ ('A35T,A42G,A61C,A62T,A74G,A94G', 1),
+ ('A42T,A44G', 8),
+ ('A62G', 308),
+ ('A35G,T55G,A68T,C83T,A86G', 1),
+ ('A49G,A74T', 1),
+ ('A68T,A74G', 9),
+ ('A49G,T55G,A68G,-74G,A106G', 1),
+ ('C56A', 110),
+ ('A44G,A61G,A94G', 1),
+ ('A80G,A94G', 4),
+ ('A61C,A62T,T77G,T85G,A94G', 1),
+ ('A62T', 115),
+ ('A68G', 68)]</code></pre>
+</div>
+</div>
+</section>
+<section id="codon-and-amino-acid-constants" class="level2">
+<h2 class="anchored" data-anchor-id="codon-and-amino-acid-constants">Codon and amino acid constants</h2>
+</section>
+<section id="codon-conversion" class="level2">
+<h2 class="anchored" data-anchor-id="codon-conversion">Codon conversion</h2>
+<p>Convert between nucleotide sequences, codons, and amino acids.</p>
+<div id="9f9499b5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.848521+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.850936+00:00&quot;,&quot;total&quot;:0.0024172789999994393}}" data-execution_count="50">
+<hr>
+<section id="nt_prot" class="level3">
+<h3 class="anchored" data-anchor-id="nt_prot">nt_prot</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb70"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nt_prot(</span>
+<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>    nt</span>
+<span id="cb70-3"><a href="#cb70-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a nucleotide sequence into a sequence of amino acids.</em></p>
+</section>
+</div>
+<div id="a2c25f1d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.850998+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.853398+00:00&quot;,&quot;total&quot;:0.0024020170000085272}}" data-execution_count="51">
+<hr>
+<section id="codons_to_aa" class="level3">
+<h3 class="anchored" data-anchor-id="codons_to_aa">codons_to_aa</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb71"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> codons_to_aa(</span>
+<span id="cb71-2"><a href="#cb71-2" aria-hidden="true" tabindex="-1"></a>    codons</span>
+<span id="cb71-3"><a href="#cb71-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a list of codons into a sequence of amino acids.</em></p>
+</section>
+</div>
+<div id="c3177c16" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-07T11:33:12.853466+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-07T11:33:12.855938+00:00&quot;,&quot;total&quot;:0.0024729209999918567}}" data-execution_count="52">
+<hr>
+<section id="nt_to_codons" class="level3">
+<h3 class="anchored" data-anchor-id="nt_to_codons">nt_to_codons</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb72"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nt_to_codons(</span>
+<span id="cb72-2"><a href="#cb72-2" aria-hidden="true" tabindex="-1"></a>    nt_sequence:<span class="bu">str</span></span>
+<span id="cb72-3"><a href="#cb72-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Converts a nucleotide sequence into a list of codons.</em></p>
+</section>
+</div>
+<div id="5ghoeeir4fj" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb73"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: codon functions</span></span>
+<span id="cb73-2"><a href="#cb73-2" aria-hidden="true" tabindex="-1"></a>nt_to_codons(<span class="st">'ATGGCATGA'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>['ATG', 'GCA', 'TGA']</code></pre>
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/dbikard\.github\.io\/dgrec");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/dbikard/dgrec/blob/master/API/07_utils.ipynb" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/dbikard/dgrec/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>
