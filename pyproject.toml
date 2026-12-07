@@ -10,7 +10,11 @@ readme = "README.md"
 requires-python = ">=3.10,<3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{name = "David Bikard", email = "david.bikard@pasteur.fr"}]
+authors = [
+    {name = "David Bikard", email = "david.bikard@pasteur.fr"},
+    {name = "Léo Régnier"},
+    {name = "Paul Rochette"},
+]
 keywords = ['bioinformatics', 'DGR', 'diversity-generating retroelement', 'mutagenesis', 'directed evolution', 'amplicon sequencing', 'UMI']
 classifiers = ["Natural Language :: English", "Intended Audience :: Science/Research", "Development Status :: 4 - Beta", "Topic :: Scientific/Engineering :: Bio-Informatics", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only", "Programming Language :: Python :: 3.10", "Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13"]
 # ViennaRNA is a runtime dependency, not an optional one: dgrec/__init__.py imports

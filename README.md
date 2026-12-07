@@ -102,6 +102,12 @@ mutations at adenine positions within it — the hallmark DGRec signature.
 TR recoding, and the LSTM model of the mutational profile. Every function is documented in the
 [API reference](https://dbikard.github.io/dgrec/API/genotypes.html).
 
+## Contributors
+
+- David Bikard (Institut Pasteur, Université Paris Cité, Synthetic Biology Unit), maintainer
+- Léo Régnier (Laboratoire de Physique de l’École Normale Supérieure, CNRS UMR 8023, PSL Research University)
+- Paul Rochette (Institut Pasteur, Université Paris Cité, Synthetic Biology Unit)
+
 ## Citation
 
 If you use `dgrec`, please cite:
